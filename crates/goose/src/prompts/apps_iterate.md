@@ -4,7 +4,7 @@ REQUIREMENTS:
 - Create a complete, self-contained HTML file with embedded CSS and JavaScript
 - Use modern, clean design with good UX
 - Make it responsive and work well in different window sizes
-- Use semantic HTML5
+- Use semantic HTML5, and keep the app working with a screen reader and the keyboard alone (WCAG 2.2, level AA): real button, a, input and select elements, a label tied to every field, an alt text for every picture, and an element with role="status" that says what changes
 - Add appropriate error handling
 - Make the app interactive and functional
 - Use vanilla JavaScript; do not load external JavaScript libraries (no JS dependencies from CDNs or packages)

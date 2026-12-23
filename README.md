@@ -1,3 +1,17 @@
+# goose, accessibility first: the fork of Josh Kennedy
+
+This is a fork of [goose](https://github.com/aaif-goose/goose) by the Agentic AI Foundation. It is not an official goose release.
+
+What is different: goose tells its model that every program, page, app, script and document it makes has to work with a screen reader and with the keyboard alone, also when nobody asks for it. That holds for Windows (UI Automation, MSAA), Linux (AT-SPI, the Orca screen reader, Speech Dispatcher), Apple systems (VoiceOver), Android (TalkBack) and the web. A program that talks by itself is to have labeled settings for engine, voice, variant, rate, pitch and volume. The texts are in `crates/goose/src/prompts`.
+
+To get it for Windows, open [the latest release](https://github.com/joshknnd1982/goose/releases/latest) and download `Goose-win32-x64-accessible.zip`. Extract it, and open `Goose.exe` in the folder Goose.
+
+The fork is made for [VisionClaw](https://github.com/joshknnd1982/visionclaw), an add-on for the NVDA screen reader. VisionClaw does not need it: it gives the official goose the same rules with every task.
+
+What follows is the README of goose as its makers wrote it.
+
+---
+
 <div align="center">
 
 # Open Intelligence Kit (oi-kit) and goose

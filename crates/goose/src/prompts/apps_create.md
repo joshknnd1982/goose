@@ -4,7 +4,8 @@ REQUIREMENTS:
 - Create a complete, self-contained HTML file with embedded CSS and JavaScript
 - Use modern, clean design with good UX
 - Make it responsive and work well in different window sizes
-- Use semantic HTML5
+- Use semantic HTML5, and make the app work with a screen reader and the keyboard alone (WCAG 2.2, level AA): a lang and a title, real button, a, input and select elements, a label tied to every field, an alt text for every picture, a visible focus, and an element with role="status" that says what changes
+- Tell nothing by color, position or sound alone. If the app talks with the browser's speech synthesis, keep it off until the user turns it on, with labeled controls for voice, rate, pitch and volume
 - Add appropriate error handling
 - Make the app interactive and functional
 - Use vanilla JavaScript; do not load external JavaScript libraries (no JS dependencies from CDNs or packages)

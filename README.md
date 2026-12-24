@@ -2,11 +2,57 @@
 
 This is a fork of [goose](https://github.com/aaif-goose/goose) by the Agentic AI Foundation. It is not an official goose release.
 
-What is different: goose tells its model that every program, page, app, script and document it makes has to work with a screen reader and with the keyboard alone, also when nobody asks for it. That holds for Windows (UI Automation, MSAA), Linux (AT-SPI, the Orca screen reader, Speech Dispatcher), Apple systems (VoiceOver), Android (TalkBack) and the web. A program that talks by itself is to have labeled settings for engine, voice, variant, rate, pitch and volume. The texts are in `crates/goose/src/prompts`.
+## What is different
 
-To get it for Windows, open [the latest release](https://github.com/joshknnd1982/goose/releases/latest) and download `Goose-win32-x64-accessible.zip`. Extract it, and open `Goose.exe` in the folder Goose.
+Goose tells its model that every program, page, app, script and document it makes has to work with a screen reader and with the keyboard alone, also when nobody asks for it. That holds for Windows (UI Automation, MSAA), Linux (AT-SPI, the Orca screen reader, Speech Dispatcher), Apple systems (VoiceOver), Android (TalkBack) and the web. A program that talks by itself is to have labeled settings for engine, voice, variant, rate, pitch and volume. The texts are in `crates/goose/src/prompts`.
 
-The fork is made for [VisionClaw](https://github.com/joshknnd1982/visionclaw), an add-on for the NVDA screen reader. VisionClaw does not need it: it gives the official goose the same rules with every task.
+Since the second build, goose is also told:
+
+- to ask before it installs, downloads or updates anything, and to say what it is, where it comes from, about how large it is and how it is removed;
+- to leave a file you give it as it is, and to work on a copy;
+- to use the accessibility interfaces and guidelines of the system it writes for, and to ask for a library it needs for that.
+
+Three skills come with it, which goose loads when a task fits: `get-what-a-task-needs`, `screen-reader-scripts` (add-ons for NVDA, scripts for JAWS for Windows by Freedom Scientific, and scripts for the SandFly and SReader screen readers on Android) and `audiogames` (games played by ear).
+
+Only the instructions for the model and the skills are changed. goose's own window is the official one. A model can still make mistakes, so try what it made.
+
+## How to install it on Windows
+
+All files are on the page of [the latest release](https://github.com/joshknnd1982/goose/releases/latest). Choose one of these ways.
+
+### With the installer
+
+1. Download `Goose-Accessible-Setup.exe` and open it.
+2. The file is not signed, so Windows may say that it protected your PC. Choose More info, then Run anyway.
+3. The installer asks "Install Goose Accessible?". Answer Yes. It speaks through Windows' own message boxes, which every screen reader reads.
+4. Windows asks for permission, because the program goes into `C:\Program Files\Goose Accessible`, for everyone who uses the computer. Where you have no permission, the installer offers to install it for you only.
+5. Answer Yes to "Start it now?", or find Goose Accessible in the Start menu later.
+
+To remove it, open Windows Settings, then Apps, then Installed apps, find Goose Accessible, and choose Uninstall.
+
+### Without installing: the zip file
+
+1. Download `Goose-win32-x64-accessible.zip`.
+2. In File Explorer, open its context menu with Shift+F10 and choose Extract All.
+3. Open the folder Goose in what was extracted, then `Goose.exe`.
+
+To remove it, delete the folder.
+
+### With VisionClaw
+
+[VisionClaw](https://github.com/joshknnd1982/visionclaw) is an add-on for the NVDA screen reader that drives goose for you. From version 1.32.0, say "update Goose" in its Ask window, or press the button Look for a newer Goose now in its settings, and choose the fork. VisionClaw asks before it downloads anything. VisionClaw does not need the fork: it gives the official goose the same rules with every task.
+
+### The command line alone
+
+`goose-cli-x86_64-pc-windows-msvc-accessible.zip` holds `goose.exe` alone, for people who work in a terminal.
+
+## Good to know
+
+- `goose.exe` inside was built from this fork and is not signed.
+- goose cannot run a model by itself in this build (the built-in "local inference"), so its first screen lacks that choice. Models from VisionClaw, Ollama or a service work as before.
+- It uses the same settings as a goose that is installed already.
+- If goose offers an update in its window, that update is the official goose, without these changes.
+- This build is for Windows on x64 processors. For another system, build it from this source as goose's own guide says.
 
 What follows is the README of goose as its makers wrote it.
 

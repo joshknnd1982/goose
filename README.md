@@ -12,7 +12,9 @@ Since the second build, goose is also told:
 - to leave a file you give it as it is, and to work on a copy;
 - to use the accessibility interfaces and guidelines of the system it writes for, and to ask for a library it needs for that.
 
-Three skills come with it, which goose loads when a task fits: `get-what-a-task-needs`, `screen-reader-scripts` (add-ons for NVDA, scripts for JAWS for Windows by Freedom Scientific, and scripts for the SandFly and SReader screen readers on Android) and `audiogames` (games played by ear).
+The source here, and every build made after `accessible-1.64.0-2`, also tell goose to test every program and every change before you get it: to start it, to try wrong input and worked-out examples, to run the project's own tests, to correct what fails, and to say what it tried and what it could not try.
+
+Four skills come with it, which goose loads when a task fits: `test-what-you-write`, `get-what-a-task-needs`, `screen-reader-scripts` (add-ons for NVDA, scripts for JAWS for Windows by Freedom Scientific, and scripts for the SandFly and SReader screen readers on Android) and `audiogames` (games played by ear).
 
 Only the instructions for the model and the skills are changed. goose's own window is the official one. A model can still make mistakes, so try what it made.
 

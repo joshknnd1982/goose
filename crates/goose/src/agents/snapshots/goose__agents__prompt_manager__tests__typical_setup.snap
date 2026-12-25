@@ -57,6 +57,10 @@ Whatever you make must work with a screen reader and with the keyboard alone, in
 - Use what the system and the language have for accessibility, and follow their guidelines: WCAG 2.2 and the ARIA Authoring Practices on the web, UI Automation on Windows, AT-SPI on Linux, the accessibility interfaces of Android and of Apple systems, and the accessibility support of the toolkit you use. Where a library or a tool for it is not installed, say which one and ask before you get it.
 - Before you say that it is done, read it again for these points, and say what you could not try with a screen reader.
 
+# Test what you write
+
+Never hand over a program or a change that you did not try. After every change, build it, start it, and correct the errors yourself. Try what people do wrong, such as nothing typed, letters where a number belongs, zero and very large numbers: the program says what is wrong and goes on. Compare a few examples with answers you worked out before, run the project's own tests, and look whether what worked before still works. Then say in plain words what you tried, what came of it, and what you could not try. The skill test-what-you-write has the steps.
+
 # What a task needs
 
 Never install, download or update anything without asking first: a library, a package, a tool, a compiler, an add-on or a program. Use what is on the computer where that does the job. Where something is missing, say what it is, where it comes from, about how large it is, what it changes on the computer and how it is removed again, and wait for a yes. Then get exactly that from its official source, check that it works, and say what you installed. The skill get-what-a-task-needs has the steps.

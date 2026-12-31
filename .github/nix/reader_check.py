@@ -116,6 +116,9 @@ class Voice:
         self.answer("210 OK QUIT")
 
 
+WRITABLE = ("entry", "combo box")
+
+
 def print_page(process):
     """Every accessible object of the app with this process ID, as JSON lines."""
     import gi
@@ -130,7 +133,7 @@ def print_page(process):
         node = stack.pop()
         try:
             states = node.get_state_set()
-            text = node.get_text_iface() if node.get_role_name() == "entry" else None
+            text = node.get_text_iface() if node.get_role_name() in WRITABLE else None
             print(
                 json.dumps(
                     {
@@ -392,6 +395,10 @@ class Session:
         say(f"       focus: {' '.join(found)}")
         return found
 
+    def written(self):
+        """Whether there is text in the box that has the focus."""
+        return any(item["focused"] and item["text"] for item in self.page())
+
     def heard(self, what, least=1.0, most=25):
         texts = ear.listen(least=least, most=most)
         say(f"  [{what}] " + (" | ".join(texts) if texts else "(silence)"))
@@ -451,15 +458,19 @@ def first_page():
         goose.press("shift+Tab")
         goose.focus()
 
-    with Session("first start, a local model with Tab and Enter") as goose:
+    with Session("first start, a local model with Tab and Space") as goose:
         goose.heard("goose starts", least=12, most=60)
         goose.press("Tab")
-        goose.press("Return", least=10)
+        goose.press("space", least=10)
         opened = [item for item in goose.page() if item["name"].startswith(LOCAL)]
-        check(any(item["expanded"] for item in opened), f"Enter opens {LOCAL}")
-        for _ in range(8):
-            goose.press("Tab")
-            goose.focus()
+        check(any(item["expanded"] for item in opened), f"Space opens {LOCAL}")
+        # Finds a model, but does not download it.
+        if check(goose.tab_to("Search for local models..."), "Tab reaches the search"):
+            goose.write("smollm")
+            goose.heard("searching", least=8)
+            for _ in range(5):
+                goose.press("Tab")
+                goose.focus()
 
     with Session("first start, a provider with Tab and Enter") as goose:
         goose.heard("goose starts", least=12, most=60)
@@ -481,9 +492,17 @@ def set_up(goose):
     for _ in range(30):
         goose.press("Tab")
         role, name = goose.focus()
-        if role == "entry" and not any(i["focused"] and i["text"] for i in goose.page()):
+        if role == "entry" and not goose.written():
             goose.write("http://localhost:11434")
-        if role == "button" and name in ("Continue", "Select model", "Get Started"):
+        elif role == "combo box" and not goose.written():
+            goose.press("Down")
+            goose.press("Down")
+            goose.press("Return")
+            chosen = goose.written()
+            say(f"RESULT: Down and Enter {'choose' if chosen else 'do NOT choose'} a model")
+            if not chosen:
+                goose.write("check:latest")
+        elif role == "button" and name in ("Continue", "Select Model", "Get Started"):
             goose.press("Return", least=6)
             if name == "Get Started":
                 break

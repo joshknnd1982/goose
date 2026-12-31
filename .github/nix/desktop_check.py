@@ -9,6 +9,7 @@ controls in the chat window. No screen reader is running, so this shows what the
 package does without help from one.
 """
 
+import faulthandler
 import pathlib
 import shutil
 import subprocess
@@ -213,8 +214,8 @@ def chat(app, application, window):
 
 
 def main():
-    # Without this, libatspi goes on giving the first answer it got.
-    Atspi.get_desktop(0).set_cache_mask(Atspi.Cache.NONE)
+    # Shows where it stands, and ends it, if it hangs.
+    faulthandler.dump_traceback_later(600, exit=True)
     subprocess.Popen(["openbox"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     home = pathlib.Path.home()
 

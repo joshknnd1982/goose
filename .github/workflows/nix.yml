@@ -95,10 +95,12 @@ jobs:
           pattern: part-*
           path: parts
       - name: Build
+        id: build
         run: |
           caches="file://$PWD/parts/part-cli?trusted=1 file://$PWD/parts/part-ui?trusted=1"
           nix-build .github/nix -A package --option extra-substituters "$caches" --out-link result
           nix-build .github/nix -A check --option extra-substituters "$caches" --out-link check
+          nix-build .github/nix -A launcher-check --option extra-substituters "$caches" --out-link launcher-check
           find -L result -maxdepth 6 | head -60
           nix path-info -Sh ./result
           cat result/share/applications/*.desktop
@@ -116,6 +118,7 @@ jobs:
           fi
           cat update.txt
           grep -F "Update is disabled" update.txt
+          python3 .github/nix/check_fork_content.py "$(nix-build .github/nix -A package.cli --no-out-link)/bin/goose"
       - name: Start the desktop app and read it through AT-SPI
         timeout-minutes: 15
         run: |
@@ -123,11 +126,19 @@ jobs:
           # Ubuntu's AppArmor rules do not.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           ./check/bin/goose-desktop-check desktop-check
+      - name: Run the app's node, npx, uvx and jbang launchers as on Sona
+        if: always() && steps.build.outcome == 'success'
+        timeout-minutes: 15
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          ./launcher-check/bin/goose-launcher-check launcher-check-report
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
           name: desktop-check
-          path: desktop-check
+          path: |
+            desktop-check
+            launcher-check-report
       - name: Export the package and everything it needs
         run: |
           mkdir -p dist

@@ -7,4 +7,5 @@ in
 rec {
   package = pkgs.callPackage ../../package.nix { };
   check = pkgs.callPackage ./desktop-check.nix { goose = package; };
+  launcher-check = pkgs.callPackage ./launcher-check.nix { goose = package; };
 }

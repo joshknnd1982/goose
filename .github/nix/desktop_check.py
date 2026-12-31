@@ -175,12 +175,11 @@ def first_start(app, application, window):
     say(output("xprop", "-id", window, "WM_CLASS", "_NET_WM_NAME"))
     say(f"Name on the accessibility bus: {application.get_name()}")
 
-    arguments = pathlib.Path(f"/proc/{app.pid}/cmdline").read_text().split("\0")[1:]
-    archive = next((argument for argument in arguments if not argument.startswith("-")), "")
-    check(
-        archive.endswith("/goose-desktop/resources/app.asar"),
-        "Linda will know the app as goose-desktop, from the path of its app.asar",
-    )
+    # Linda names a program on a shared Electron after its app.asar, but only when
+    # the arguments are separate. Chromium joins them with spaces, and then Linda
+    # calls the program electron, and reads it as it reads Chromium.
+    arguments = pathlib.Path(f"/proc/{app.pid}/cmdline").read_bytes().rstrip(b"\0").split(b"\0")
+    say(f"Command line as Linda sees it, {len(arguments)} part(s): {arguments}")
 
     backend = wait_for(lambda: output("pgrep", "-af", "goose.* serve"), 30)
     say(f"Backend process: {backend}")

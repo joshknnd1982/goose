@@ -35,8 +35,12 @@
   zip,
   # Programs goose calls while it runs
   bash,
+  curl,
+  gzip,
+  procps,
   ripgrep,
   uv,
+  which,
   wl-clipboard,
   wmctrl,
   wtype,
@@ -192,6 +196,9 @@ let
       python3
       zip
     ];
+    # For the first line of the launchers in desktop/src/bin: NixOS has no
+    # /bin/bash.
+    buildInputs = [ bash ];
 
     # The app runs on nixpkgs' electron, whose resources directory is not ours.
     # The launcher below says where ours is.
@@ -232,7 +239,7 @@ let
       packaged="$(echo desktop/out/*-linux-x64/resources)"
       resources="$out/share/goose-desktop/resources"
       mkdir -p "$resources"
-      cp -r "$packaged"/app.asar* "$packaged/images" "$resources/"
+      cp -r "$packaged"/app.asar* "$packaged/bin" "$packaged/images" "$resources/"
       install -Dm644 desktop/src/images/icon-512.png \
         "$out/share/icons/hicolor/512x512/apps/goose-desktop.png"
       install -Dm644 desktop/src/images/icon.svg \
@@ -246,16 +253,16 @@ let
     };
   });
 
-  # Added after the user's own PATH. The desktop app's bundled node, npx and uvx
-  # launchers download programs built for other systems, which NixOS cannot run,
-  # so these take their place.
-  runtimePath = lib.makeBinPath [
+  # Added after the user's own PATH.
+  runtimePrograms = [
     bash
+    curl
     gitMinimal
-    nodejs
+    gzip
+    procps
     python3
     ripgrep
-    uv
+    which
     wl-clipboard
     wmctrl
     wtype
@@ -264,6 +271,18 @@ let
     xdotool
     xwininfo
   ];
+  # The desktop app brings its own node, npx, uvx and jbang launchers and looks
+  # for them after everything on its PATH, so node and uv are only given to the
+  # goose command. What the launchers download was not built for NixOS and runs
+  # through nix-ld, which Sona turns on (programs.nix-ld.enable).
+  desktopPath = lib.makeBinPath runtimePrograms;
+  cliPath = lib.makeBinPath (
+    runtimePrograms
+    ++ [
+      nodejs
+      uv
+    ]
+  );
 in
 stdenv.mkDerivation {
   pname = "goose-desktop";
@@ -282,9 +301,8 @@ stdenv.mkDerivation {
   # always on: the switch builds the tree and ACCESSIBILITY_ENABLED connects it
   # to AT-SPI even when the app starts before the screen reader.
   #
-  # app.asar comes first and by its real path: Electron cannot open one through a
-  # symbolic link, and Linda names a program that runs on a shared Electron after
-  # the folder around resources/app.asar, here goose-desktop.
+  # app.asar is given by its real path: Electron cannot open one through a
+  # symbolic link.
   installPhase = ''
     runHook preInstall
 
@@ -294,8 +312,8 @@ stdenv.mkDerivation {
     ln -s ${ui}/share/icons "$out/share/icons"
 
     makeWrapper ${lib.getExe cli} "$out/bin/goose" \
-      --suffix PATH : ${runtimePath}
-    ln -s "$out/bin/goose" "$resources/bin/goose"
+      --suffix PATH : ${cliPath}
+    ln -s ${ui}/share/goose-desktop/resources/bin/* "$out/bin/goose" "$resources/bin/"
 
     makeWrapper ${lib.getExe electron} "$out/bin/goose-desktop" \
       --inherit-argv0 \
@@ -305,7 +323,7 @@ stdenv.mkDerivation {
       --set-default ACCESSIBILITY_ENABLED 1 \
       --set ELECTRON_FORCE_IS_PACKAGED 1 \
       --set GOOSE_RESOURCES_PATH "$resources" \
-      --suffix PATH : ${runtimePath}
+      --suffix PATH : ${desktopPath}
 
     runHook postInstall
   '';

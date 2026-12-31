@@ -29,6 +29,8 @@
   # Desktop app
   electron_45,
   gitMinimal,
+  jbang,
+  jdk17,
   nodejs_24,
   pnpm_10,
   python3,
@@ -206,6 +208,29 @@ let
       substituteInPlace desktop/src/main.ts desktop/src/utils/autoUpdater.ts \
         --replace-fail "process.resourcesPath" \
           "(process.env.GOOSE_RESOURCES_PATH || process.resourcesPath)"
+
+      # The app's launchers for extensions download node, uv and java with
+      # hermit. That cannot work on NixOS: the script hermit writes needs
+      # /bin/bash and /usr/bin/basename, and hermit refuses a changed one. So
+      # only that step is replaced, by the same programs from nixpkgs.
+      useNixPrograms() {
+        sed -i '/^HERMIT_SETUP_LOCK_DIR=/,/^trap - EXIT$/c\mkdir -p "''${MCP_HERMIT_DIR}"; cd "''${MCP_HERMIT_DIR}"; export PATH="'"$2"':''${PATH}"' "$1"
+        grep -qF "$2" "$1"
+        ! grep -q "hermit install" "$1"
+      }
+      useNixPrograms desktop/src/bin/node-setup-common.sh ${lib.makeBinPath [ nodejs ]}
+      useNixPrograms desktop/src/bin/uvx ${
+        lib.makeBinPath [
+          uv
+          python3
+        ]
+      }
+      useNixPrograms desktop/src/bin/jbang ${
+        lib.makeBinPath [
+          (jbang.override { jdk = jdk17; })
+          jdk17
+        ]
+      }
     '';
 
     buildPhase = ''
@@ -271,10 +296,9 @@ let
     xdotool
     xwininfo
   ];
-  # The desktop app brings its own node, npx, uvx and jbang launchers and looks
-  # for them after everything on its PATH, so node and uv are only given to the
-  # goose command. What the launchers download was not built for NixOS and runs
-  # through nix-ld, which Sona turns on (programs.nix-ld.enable).
+  # The desktop app brings its own node, npx, uvx and jbang launchers, which also
+  # set up other registries, and looks for them after everything on its PATH. So
+  # node and uv are only given to the goose command, which has no launchers.
   desktopPath = lib.makeBinPath runtimePrograms;
   cliPath = lib.makeBinPath (
     runtimePrograms

@@ -1,6 +1,6 @@
 # Runs the desktop app's own node, npx, uvx and jbang launchers as on Sona
 # Linux: no /bin/bash and no libraries in the usual places, and nix-ld, which
-# Sona turns on, for the programs the launchers download. Needs the internet.
+# Sona turns on, for what an extension brings along. Needs the internet.
 {
   lib,
   buildEnv,

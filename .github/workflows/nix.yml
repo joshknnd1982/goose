@@ -1,0 +1,132 @@
+# Builds this repository's Nix package the way Sona Linux does: with the same
+# nixpkgs commit, in Nix's sandbox (no internet during the build). Then starts
+# the desktop app and reads it through the accessibility service.
+name: Nix package
+
+on:
+  push:
+    branches: [sona-linux]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The nixpkgs commit in github.com/sona-linux/Sona, flake.lock.
+  NIXPKGS_REV: d4f25a3e562008648d45bcf2d70bcc7422cad84e
+
+jobs:
+  # The two slow parts, side by side. Each hands its result to the package job
+  # as a Nix binary cache, which is also kept for the next run.
+  parts:
+    name: Build ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [cli, ui]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086  # v31
+        with:
+          extra_nix_config: |
+            sandbox = true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        id: cache
+        with:
+          path: nix-cache
+          key: nix-${{ matrix.part }}-${{ env.NIXPKGS_REV }}-${{ hashFiles('package.nix') }}-${{ matrix.part == 'cli' && hashFiles('.cargo/**', 'Cargo.*', 'crates/**') || hashFiles('ui/**', 'crates/goose/acp-*.json') }}
+          restore-keys: nix-${{ matrix.part }}-${{ env.NIXPKGS_REV }}-
+      - name: Build
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          caches=()
+          if [ -e nix-cache/nix-cache-info ]; then
+            caches=(--option extra-substituters "file://$PWD/nix-cache?trusted=1")
+          fi
+          nix-build .github/nix -A "package.$PART" "${caches[@]}" --dry-run 2>&1 | tee plan.txt
+          if grep -E '^ .*-(electron-unwrapped|chromium)-[0-9].*\.drv$' plan.txt; then
+            echo "::error::This nixpkgs commit has no prebuilt copy of the above, and it takes hours to build."
+            exit 1
+          fi
+          nix-build .github/nix -A "package.$PART" "${caches[@]}" --out-link result
+          find -L result -maxdepth 3 | head -40
+      - name: Save the result as a binary cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          rm -rf nix-cache
+          nix copy --to "file://$PWD/nix-cache?compression=zstd" ./result
+          du -sh nix-cache
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: part-${{ matrix.part }}
+          path: nix-cache
+          compression-level: 0
+          retention-days: 1
+
+  package:
+    name: Build and check the package
+    needs: parts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086  # v31
+        with:
+          extra_nix_config: |
+            sandbox = true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: part-*
+          path: parts
+      - name: Build
+        run: |
+          caches="file://$PWD/parts/part-cli?trusted=1 file://$PWD/parts/part-ui?trusted=1"
+          nix-build .github/nix -A package --option extra-substituters "$caches" --out-link result
+          nix-build .github/nix -A check --option extra-substituters "$caches" --out-link check
+          find -L result -maxdepth 6 | head -60
+          nix path-info -Sh ./result
+          cat result/share/applications/*.desktop
+      - name: Check the goose command
+        run: |
+          export HOME="$(mktemp -d)"
+          version="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+          ./result/bin/goose --version | tee version.txt
+          grep -F "$version" version.txt
+          ./result/bin/goose --help | head -20
+          if ./result/bin/goose update > update.txt 2>&1; then
+            cat update.txt
+            echo "::error::goose update did not refuse to run"
+            exit 1
+          fi
+          cat update.txt
+          grep -F "Update is disabled" update.txt
+      - name: Start the desktop app and read it through AT-SPI
+        run: |
+          # Chromium's sandbox needs user namespaces, which NixOS allows and
+          # Ubuntu's AppArmor rules do not.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          ./check/bin/goose-desktop-check desktop-check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: desktop-check
+          path: desktop-check
+      - name: Export the package and everything it needs
+        run: |
+          mkdir -p dist
+          name=$(basename "$(readlink -f result)" | cut -d- -f2-)
+          nix-store --export $(nix-store -qR ./result) | xz -T0 -6 > "dist/$name-x86_64-linux.nix-closure.xz"
+          readlink -f result > "dist/$name-x86_64-linux.store-path.txt"
+          ls -l dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: nix-package
+          path: dist
+          compression-level: 0

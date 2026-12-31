@@ -280,12 +280,15 @@ stdenv.mkDerivation {
   # process called "orca". Linda and other screen readers need it too, so it is
   # always on: the switch builds the tree and ACCESSIBILITY_ENABLED connects it
   # to AT-SPI even when the app starts before the screen reader.
+  #
+  # app.asar is named by its own path because Electron cannot open one through a
+  # symbolic link.
   installPhase = ''
     runHook preInstall
 
     resources="$out/share/goose-desktop/resources"
     mkdir -p "$resources/bin"
-    ln -s ${ui}/app.asar* ${ui}/images "$resources/"
+    ln -s ${ui}/images "$resources/images"
     ln -s ${ui}/share/icons "$out/share/icons"
 
     makeWrapper ${lib.getExe cli} "$out/bin/goose" \
@@ -294,7 +297,7 @@ stdenv.mkDerivation {
 
     makeWrapper ${lib.getExe electron} "$out/bin/goose-desktop" \
       --inherit-argv0 \
-      --add-flags "$resources/app.asar" \
+      --add-flags ${ui}/app.asar \
       --add-flags --force-renderer-accessibility \
       --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
       --set-default ACCESSIBILITY_ENABLED 1 \

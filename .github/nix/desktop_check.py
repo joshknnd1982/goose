@@ -50,6 +50,7 @@ def check(passed, text):
     say(f"{'PASS' if passed else 'FAIL'}: {text}")
     if not passed:
         failures.append(text)
+    return passed
 
 
 def output(*command):
@@ -189,12 +190,21 @@ def first_start(app, application, window):
         wait_for(lambda: ("heading", "Welcome to goose") in page(application), 90),
         "the text of the welcome page can be read",
     )
-    if not any(press_tab(application, window, 4)):
-        say(
-            "::warning title=Not reachable from the keyboard::The choices on goose's welcome "
-            "page are not buttons and Tab does not reach them. This is in the app itself: "
-            "ui/desktop/src/components/onboarding/ProviderSelector.tsx."
-        )
+    choices = {
+        "Use a Local Model": "opens the list of models",
+        "Connect to a Provider": "opens the list of providers",
+    }
+    for choice, opens in choices.items():
+        stop = press_tab(application, window, 1)[0]
+        if not check(stop and stop[1].startswith(choice), f"Tab reaches {choice}"):
+            continue
+        before = page(application)
+        subprocess.run(["xdotool", "key", "Return"])
+        new = wait_for(lambda before=before: page(application) - before, 10)
+        say(f"New on the page after Enter: {sorted(new)}")
+        check(new, f"Enter on {choice} {opens}")
+        if choice == "Connect to a Provider":
+            check(("button", "Add a custom provider") in page(application), "which can be read")
 
 
 def chat(app, application, window):

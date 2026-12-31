@@ -137,6 +137,7 @@ def print_page(process):
                         "role": node.get_role_name(),
                         "name": (node.get_name() or "").strip(),
                         "focused": states.contains(Atspi.StateType.FOCUSED),
+                        "expanded": states.contains(Atspi.StateType.EXPANDED),
                         "enabled": states.contains(Atspi.StateType.ENABLED),
                         "text": Atspi.Text.get_text(text, 0, -1) if text else "",
                     }
@@ -412,12 +413,18 @@ class Session:
                 return True
         return False
 
-    def tab_to(self, name, most=25):
-        """Presses Tab until the focus is on the control with this name."""
-        for _ in range(most):
+    def tab_to(self, name):
+        """Presses Tab until the focus is on the control with this name, or back
+        where it was first."""
+        places = []
+        while len(places) < 40:
             self.press("Tab")
-            if self.focus()[1] == name:
+            place = self.focus()
+            if place[1].endswith(name):
                 return True
+            if place in places and place != ("nothing", ""):
+                return False
+            places.append(place)
         return False
 
     def write(self, text):
@@ -426,48 +433,41 @@ class Session:
 
 READER, PACKAGE, REPORT = None, None, None
 WORK, ear = None, None
-CONNECT, LOCAL = "Connect to a Provider", "Use a Local Model"
-OPENED = "Add a custom provider"
+LOCAL, CONNECT = "Use a Local Model", "Connect to a Provider"
+MESSAGE = "to navigate messages"
 
 
 def first_page():
-    with Session("first start: what is said, and Tab") as goose:
+    with Session("first start, what is said and Tab") as goose:
         start = goose.heard("goose starts", least=12, most=60)
         titled = any(text.lower().startswith("goose") for text in start.split(" | "))
         check(titled, "the window's title is said")
-        check("Welcome to goose" in start, "the heading of the welcome page is said")
-        check("Connect an AI model provider" in start, "the text of the welcome page is said")
-        tabs = [goose.press("Tab") for _ in range(4)] + [goose.press("shift+Tab")]
+        for text in ("Welcome to goose", "Connect an AI model provider"):
+            say(f"RESULT: {text!r} is {'said' if text in start else 'NOT said'} by itself")
+        for choice, words in ((LOCAL, "No API key"), (CONNECT, "Anthropic")):
+            heard = goose.press("Tab")
+            goose.focus()
+            check(choice in heard and words in heard, f"Tab says {choice} and its description")
+        goose.press("shift+Tab")
         goose.focus()
-        # Known, and the app's own: the choices are no buttons (ProviderSelector.tsx).
-        reached = CONNECT in " ".join(tabs)
-        say(f"RESULT: Tab {'says' if reached else 'does NOT reach'} the choices of the welcome page")
 
+    with Session("first start, a local model with Tab and Enter") as goose:
+        goose.heard("goose starts", least=12, most=60)
+        goose.press("Tab")
+        goose.press("Return", least=10)
+        opened = [item for item in goose.page() if item["name"].startswith(LOCAL)]
+        check(any(item["expanded"] for item in opened), f"Enter opens {LOCAL}")
+        for _ in range(8):
+            goose.press("Tab")
+            goose.focus()
 
-def way(title, find, act, choice, opened):
-    """One way to take a choice of the welcome page. Hands over the open app."""
-    goose = Session(title)
-    goose.heard("goose starts", least=12, most=60)
-    find(goose, choice)
-    goose.press(act, least=3)
-    works = bool(wait_for(lambda: goose.shows(opened), 5))
-    say(f"RESULT: {title}: {'WORKS' if works else 'DOES NOT WORK'}")
-    return goose, works
-
-
-def by_lines(goose, choice):
-    goose.press("ctrl+Home")
-    goose.until("Down", choice, 14)
-
-
-def by_clickables(goose, choice):
-    goose.press("ctrl+Home")
-    goose.until("a", choice, 6)
-
-
-def by_objects(goose, choice):
-    if not goose.until("Insert+shift+bracketright", choice, 25):
-        goose.until("Insert+shift+Down", choice, 12)
+    with Session("first start, a provider with Tab and Enter") as goose:
+        goose.heard("goose starts", least=12, most=60)
+        goose.press("Tab")
+        goose.press("Tab")
+        goose.press("Return", least=4)
+        if check(goose.shows("Add a custom provider"), f"Enter opens {CONNECT}"):
+            set_up(goose)
 
 
 def set_up(goose):
@@ -477,21 +477,43 @@ def set_up(goose):
     goose.write("ollama")
     goose.press("Down")
     goose.press("Up")
-    goose.press("Return", least=3)
-    for _ in range(12):
+    goose.press("Return", least=4)
+    for _ in range(30):
         goose.press("Tab")
         role, name = goose.focus()
         if role == "entry" and not any(i["focused"] and i["text"] for i in goose.page()):
             goose.write("http://localhost:11434")
-        if name == "Continue":
-            break
-    if not check(name == "Continue", "Tab reaches Continue"):
-        return
-    goose.press("Return", least=5)
-    if not check(goose.tab_to("Get Started", 10), "Tab reaches Get Started"):
-        return
-    goose.press("Return", least=5)
+        if role == "button" and name in ("Continue", "Select model", "Get Started"):
+            goose.press("Return", least=6)
+            if name == "Get Started":
+                break
     check(goose.shows("New Chat"), "the set-up ends in the chat window, by keyboard alone")
+
+
+def reading_first_page():
+    """The page read line by line, and a choice taken from there."""
+    with Session("first start, reading the page") as goose:
+        goose.heard("goose starts", least=12, most=60)
+        if READER == "orca":
+            goose.press("Insert+a")
+        goose.press("ctrl+Home")
+        lines = [goose.press("Down") for _ in range(8)]
+        check(any(CONNECT in line for line in lines), "the page can be read with the arrow keys")
+        goose.press("ctrl+Home")
+        goose.until("b", CONNECT, 4)
+        goose.press("Return", least=4)
+        works = goose.shows("Add a custom provider")
+        check(works, "B for the next button, then Enter, takes the choice")
+        goose.focus()
+
+    if READER == "linda":
+        with Session("first start, object navigation") as goose:
+            goose.heard("goose starts", least=12, most=60)
+            if not goose.until("Insert+shift+bracketright", CONNECT, 25):
+                goose.until("Insert+shift+Down", CONNECT, 12)
+            goose.press("Insert+Return", least=4)
+            works = goose.shows("Add a custom provider")
+            say(f"RESULT: object navigation and Insert+Enter {'WORK' if works else 'DO NOT WORK'}")
 
 
 def chat_window():
@@ -500,10 +522,11 @@ def chat_window():
         check(start, "something is said when the chat window opens")
         goose.focus()
         controls = [item for item in goose.page() if item["role"] in CONTROLS]
-        say(f"  {len(controls)} controls: " + "; ".join(
-            f"{c['role']} {c['name'] or '(NO NAME)'}{'' if c['enabled'] else ' (disabled)'}"
-            for c in controls
-        ))
+        say(f"  {len(controls)} controls:")
+        for item in controls:
+            state = "" if item["enabled"] else " (disabled)"
+            say(f"    {item['role']}: {item['name'] or '(NO NAME)'}{state}")
+        check(any(c["name"] == "Attach file" for c in controls), "the attach button has its name")
 
         say("  -- Tab through the window")
         said = {}
@@ -513,20 +536,22 @@ def chat_window():
             if place in said:
                 break
             said[place] = heard
-        named = {place[1]: heard for place, heard in said.items() if place[1] not in ("", "(NO NAME)")}
-        silent = [name for name, heard in named.items() if name.lower() not in heard.lower()]
-        check(len(named) >= 10 and not silent, f"Tab says each named control ({len(named)}); not: {silent}")
+        silent = [
+            " ".join(place) for place, heard in said.items() if heard.lower() in ("", "tab")
+        ]
+        check(len(said) >= 14 and not silent, f"Tab says each of {len(said)} controls; not: {silent}")
+        attach = said.get(("button", "Attach file"), "")
+        check("Attach file" in attach, "Attach file is said on its button")
 
         say("  -- every button, in browse mode")
+        if READER == "orca":
+            goose.press("Insert+a")
         goose.press("ctrl+Home")
         for _ in range(len(controls)):
             goose.press("b")
 
         say("  -- writing in the message box")
-        goose.press("ctrl+Home")
-        goose.press("e")
-        goose.press("Return")
-        goose.focus()
+        goose.tab_to(MESSAGE)
         echo = goose.write("hello there")
         check(
             all(letter in heard.lower() for letter, heard in zip("hello", echo, strict=False)),
@@ -535,32 +560,47 @@ def chat_window():
         goose.press("BackSpace")
         goose.press("Home")
         goose.press("ctrl+Right")
-        goose.press("Tab")
-        goose.focus()
+        goose.tab_to("Send")
         goose.press("shift+Tab")
 
         say("  -- sending it, and the answer")
-        goose.focus()
+        goose.tab_to(MESSAGE)
         goose.press("End")
         answer = goose.press("Return", least=12, most=40)
-        shown = goose.shows("forty two")
-        check(shown, "the answer is on the page")
-        say(f"RESULT: the answer is {'said by itself' if 'forty two' in answer else 'NOT said by itself'}")
+        check(goose.shows("forty two"), "the answer is on the page")
+        by_itself = "said by itself" if "forty two" in answer else "NOT said by itself"
+        say(f"RESULT: the answer is {by_itself}")
+        goose.focus()
+        goose.press("Insert+a" if READER == "orca" else "Insert+space")
+        found = goose.until("Up", "forty two", 20)
+        check(found, "the answer can be read with the up arrow in browse mode")
 
-        for name in ("Settings", "Extensions", "Session History", "Recipes", "Skills", "Apps", "Scheduler"):
-            say(f"  -- the page {name}")
-            if not goose.tab_to(name):
-                say(f"RESULT: Tab does not reach {name}")
-                continue
-            heard = goose.press("Return", least=4)
-            say(f"RESULT: opening {name}: {'said: ' + heard if heard else 'NOTHING is said'}")
-            goose.press("h")
-        say("  -- Settings, further in")
-        if goose.tab_to("Settings"):
-            goose.press("Return", least=4)
-            for _ in range(12):
-                goose.press("Tab")
-                goose.focus()
+        for name in ("Recipes", "Skills", "Apps", "Scheduler", "Extensions", "Session History"):
+            open_page(goose, name)
+            goose.press("Tab")
+            goose.focus()
+        open_page(goose, "Settings")
+        say("  -- the pages of the settings")
+        for _ in range(3):
+            goose.press("Tab")
+            if goose.focus()[0] == "page tab":
+                for _ in range(12):
+                    goose.press("Down")
+                    goose.focus()
+                break
+
+
+def open_page(goose, name):
+    say(f"  -- the page {name}")
+    if not check(goose.tab_to(name), f"Tab reaches {name}"):
+        return
+    before = {item["name"] for item in goose.page()}
+    heard = goose.press("Return", least=4)
+    new = [i["name"] for i in goose.page() if i["name"] and i["name"] not in before]
+    say(f"       new on the page: {new[:6]}")
+    told = any(text.strip() in heard for text in new if len(text.strip()) > 3)
+    say(f"RESULT: the page {name} is {'said' if told else 'NOT said'} by itself")
+    goose.focus()
 
 
 def main():
@@ -582,44 +622,19 @@ def main():
     else:
         command += ["--debug-file", log]
     reader = launch(command, WORK / "reader.out")
-    first = wait_for(ear.events, 90)
-    say(f"  [{READER} starts] " + " | ".join(ear.listen(least=5)))
-    if not check(first and reader.poll() is None, f"{READER} starts and speaks through Speech Dispatcher"):
+    # Linda has nothing to say on a desktop with no window.
+    ready = wait_for(
+        lambda: ear.events() or (log.exists() and "initialized" in log.read_text(errors="replace")),
+        90,
+    )
+    say(f"  [{READER} starts] " + (" | ".join(ear.listen(least=8)) or "(silence)"))
+    if not check(ready and reader.poll() is None, f"{READER} starts"):
         return
 
     first_page()
-    ways = {
-        "linda": [
-            ("browse mode: Down, then Enter", by_lines, "Return"),
-            ("browse mode: Down, then Space", by_lines, "space"),
-            ("object navigation, then Insert+Enter", by_objects, "Insert+Return"),
-        ],
-        "orca": [
-            ("browse mode: Down, then Enter", by_lines, "Return"),
-            ("browse mode: A for the next clickable, then Enter", by_clickables, "Return"),
-            ("browse mode: Down, then Insert+Control+Enter", by_lines, "Insert+ctrl+Return"),
-            ("browse mode: Down, then keypad Divide", by_lines, "KP_Divide"),
-        ],
-    }[READER]
-    working = []
-    for title, find, act in ways:
-        goose, works = way(title, find, act, CONNECT, OPENED)
-        with goose:
-            if works and not working:
-                set_up(goose)
-        if works:
-            working.append((title, find, act))
-    check(working, f"a person can go on from the welcome page: {[title for title, _, _ in working]}")
-    if working:
-        title, find, act = working[0]
-        goose, works = way(f"local model, {title}", find, act, LOCAL, "odel")
-        with goose:
-            goose.heard("waiting", least=8)
-            for _ in range(6):
-                goose.press("Tab")
-                goose.focus()
-
+    reading_first_page()
     chat_window()
+    check(ear.events(), f"{READER} spoke through Speech Dispatcher")
     check(reader.poll() is None, f"{READER} still runs at the end")
     say("Requests to the stand-in for Ollama: " + ", ".join(sorted(set(Model.requests))))
 

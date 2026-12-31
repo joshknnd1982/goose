@@ -2,6 +2,10 @@
 # nixpkgs commit, in Nix's sandbox (no internet during the build). Then starts
 # the desktop app and reads it through the accessibility service, and uses it
 # with the Orca and Linda screen readers.
+#
+# continue-on-error keeps a failed job from failing the whole run on this
+# branch, which would send an e-mail each time. So look at the jobs, not at the
+# result of the run, to see whether everything passed.
 name: Nix package
 
 on:
@@ -30,6 +34,7 @@ jobs:
   find:
     name: Look for the package in earlier runs
     runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
     timeout-minutes: 10
     permissions:
       actions: read
@@ -51,7 +56,7 @@ jobs:
             git ls-tree "$1" package.nix .cargo Cargo.lock Cargo.toml crates ui \
               .github/nix/{default,desktop-check,launcher-check}.nix \
               .github/nix/{desktop_check,check_fork_content}.py
-            git show "$1:.github/workflows/nix.yml" | grep "NIXPKGS_REV: "
+            git show "$1:.github/workflows/nix.yml" | grep "^  NIXPKGS_REV:"
           }
           wanted="$(contents HEAD)"
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=nix-package&per_page=10" --jq \
@@ -72,6 +77,7 @@ jobs:
     needs: find
     if: needs.find.outputs.run == ''
     runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -122,10 +128,54 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+  # The project's own checks of its desktop code, for the files changed here.
+  source:
+    name: Check the desktop source
+    needs: find
+    if: needs.find.outputs.run == ''
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: ui/desktop
+    env:
+      CHANGED: >-
+        src/components/ChatInput.tsx
+        src/components/onboarding/ProviderSelector.tsx
+        src/components/onboarding/ProviderSelector.test.tsx
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      # As in ci.yml.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: 24.22.3
+      - run: npm install -g pnpm@10.30.3
+      - run: pnpm install --frozen-lockfile
+      - name: Tests
+        run: pnpm exec vitest run src/components/onboarding src/components/ChatInput src/i18n
+      - name: Types
+        if: ${{ !cancelled() }}
+        run: pnpm run typecheck
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: pnpm exec eslint --max-warnings 0 $CHANGED
+      - name: Format
+        if: ${{ !cancelled() }}
+        run: pnpm exec prettier --check $CHANGED src/i18n/messages/*.json
+      - name: Translations
+        if: ${{ !cancelled() }}
+        run: pnpm run i18n:check
+
   package:
     name: Build and check the package
     needs: parts
+    # Its result would say success after a failure too: see continue-on-error.
+    outputs:
+      exported: ${{ steps.exported.outputs.done }}
     runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -137,6 +187,8 @@ jobs:
         with:
           pattern: part-*
           path: parts
+      - name: Stop if a part could not be built
+        run: ls -d parts/part-cli parts/part-ui
       - name: Build
         id: build
         run: |
@@ -194,13 +246,16 @@ jobs:
           name: nix-package
           path: dist
           compression-level: 0
+      - id: exported
+        run: echo "done=true" >> "$GITHUB_OUTPUT"
 
   # The installed app, a screen reader, a real Speech Dispatcher and the keyboard.
   readers:
     name: Use the app with ${{ matrix.reader }}
     needs: [find, package]
-    if: ${{ !cancelled() && (needs.find.outputs.run != '' || needs.package.result == 'success') }}
+    if: ${{ !cancelled() && (needs.find.outputs.run != '' || needs.package.outputs.exported == 'true') }}
     runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
     timeout-minutes: 60
     permissions:
       actions: read
@@ -263,6 +318,7 @@ jobs:
     name: Check as Sona Community does
     if: contains(github.event.head_commit.message, '[check catalog]')
     runs-on: ubuntu-latest
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

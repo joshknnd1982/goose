@@ -80,14 +80,19 @@ def nodes(root):
         stack.extend(child for child in reversed(children) if child is not None)
 
 
-def goose_application():
+def applications():
+    """Every application on the accessibility bus, as (object, name, process)."""
     desktop = Atspi.get_desktop(0)
     desktop.clear_cache()
+    found = []
     for index in range(desktop.get_child_count()):
-        application = desktop.get_child_at_index(index)
-        if application and "goose" in (application.get_name() or "").lower():
-            return application
-    return None
+        try:
+            application = desktop.get_child_at_index(index)
+            if application is not None:
+                found.append((application, application.get_name(), application.get_process_id()))
+        except GLib.Error:
+            continue
+    return found
 
 
 def controls(application):
@@ -142,11 +147,19 @@ def inspect(app):
     say(f"Backend process: {backend}")
     check("/nix/store/" in backend, "the backend runs from the Nix store")
 
-    application = wait_for(goose_application, 60)
+    # The launchers replace themselves with the app, so it has the process number
+    # the first of them was given.
+    application = wait_for(
+        lambda: next((found for found, _, process in applications() if process == app.pid), None),
+        60,
+    )
+    say(f"The app is process {app.pid}. Applications on the accessibility bus:")
+    for _, name, process in applications():
+        say(f"  {name or '(NO NAME)'}, process {process}")
     check(application is not None, "AT-SPI lists the app")
     if application is None:
         return
-    say(f"Application name: {application.get_name()}, toolkit: {application.get_toolkit_name()}")
+    say(f"Toolkit: {application.get_toolkit_name()}")
 
     wait_for(lambda: sum(1 for _, name in controls(application) if name) >= 3, 90)
     with open(REPORT / "accessible-tree.txt", "w") as tree:

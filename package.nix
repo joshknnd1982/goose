@@ -175,7 +175,7 @@ let
         ;
       inherit pnpm;
       fetcherVersion = 3;
-      hash = lib.fakeHash;
+      hash = "sha256-2uXQa1TOiqcsfw49xXi2xo6PSIlxmQe41V42+62YRkw=";
     };
 
     env = {

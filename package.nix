@@ -229,9 +229,10 @@ let
     installPhase = ''
       runHook preInstall
 
-      resources="$(echo desktop/out/*-linux-x64/resources)"
-      mkdir -p "$out"
-      cp -r "$resources"/app.asar* "$resources/images" "$out/"
+      packaged="$(echo desktop/out/*-linux-x64/resources)"
+      resources="$out/share/goose-desktop/resources"
+      mkdir -p "$resources"
+      cp -r "$packaged"/app.asar* "$packaged/images" "$resources/"
       install -Dm644 desktop/src/images/icon-512.png \
         "$out/share/icons/hicolor/512x512/apps/goose-desktop.png"
       install -Dm644 desktop/src/images/icon.svg \
@@ -281,14 +282,15 @@ stdenv.mkDerivation {
   # always on: the switch builds the tree and ACCESSIBILITY_ENABLED connects it
   # to AT-SPI even when the app starts before the screen reader.
   #
-  # app.asar is named by its own path because Electron cannot open one through a
-  # symbolic link.
+  # app.asar comes first and by its real path: Electron cannot open one through a
+  # symbolic link, and Linda names a program that runs on a shared Electron after
+  # the folder around resources/app.asar, here goose-desktop.
   installPhase = ''
     runHook preInstall
 
     resources="$out/share/goose-desktop/resources"
     mkdir -p "$resources/bin"
-    ln -s ${ui}/images "$resources/images"
+    ln -s ${ui}/share/goose-desktop/resources/images "$resources/images"
     ln -s ${ui}/share/icons "$out/share/icons"
 
     makeWrapper ${lib.getExe cli} "$out/bin/goose" \
@@ -297,7 +299,7 @@ stdenv.mkDerivation {
 
     makeWrapper ${lib.getExe electron} "$out/bin/goose-desktop" \
       --inherit-argv0 \
-      --add-flags ${ui}/app.asar \
+      --add-flags ${ui}/share/goose-desktop/resources/app.asar \
       --add-flags --force-renderer-accessibility \
       --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
       --set-default ACCESSIBILITY_ENABLED 1 \

@@ -2,10 +2,11 @@
 
 Usage: desktop_check.py PACKAGE REPORT_DIRECTORY
 
-Fails unless the app opens a window, runs the backend from the package, exposes
-named controls through AT-SPI, and moves the focus between named controls with
-the Tab key. No screen reader is running, so this shows what the package does
-without help from one.
+Starts it twice: as new, on its welcome page, and with a provider chosen, in its
+chat window. Fails unless both open, the backend runs from the package, their
+contents can be read through AT-SPI, and Tab moves the focus between named
+controls in the chat window. No screen reader is running, so this shows what the
+package does without help from one.
 """
 
 import pathlib
@@ -36,6 +37,7 @@ CONTROLS = {
     "switch",
     "toggle button",
 }
+CONTAINERS = {"application", "document web", "frame", "panel", "scroll pane"}
 failures = []
 
 
@@ -95,6 +97,10 @@ def applications():
     return found
 
 
+def page(application):
+    return {(role, name) for _, role, name in nodes(application)}
+
+
 def controls(application):
     return [(role, name) for _, role, name in nodes(application) if role in CONTROLS]
 
@@ -103,94 +109,133 @@ def focused(application):
     found = None
     for node, role, name in nodes(application):
         try:
-            if role in CONTROLS and node.get_state_set().contains(Atspi.StateType.FOCUSED):
+            if role not in CONTAINERS and node.get_state_set().contains(Atspi.StateType.FOCUSED):
                 found = (role, name)
         except GLib.Error:
             continue
     return found
 
 
-def main():
-    subprocess.Popen(["openbox"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    console = open(REPORT / "console.log", "w")
-    app = subprocess.Popen(
-        [PACKAGE / "bin" / "goose-desktop"],
-        stdin=subprocess.DEVNULL,
-        stdout=console,
-        stderr=subprocess.STDOUT,
-    )
-    try:
-        inspect(app)
-    finally:
-        subprocess.run(["scrot", "--overwrite", REPORT / "screen.png"])
-        app.terminate()
+def press_tab(application, window, times):
+    """What has the focus after each press of Tab."""
+    subprocess.run(["xdotool", "windowactivate", "--sync", window], timeout=20)
+    stops = []
+    say("Focus after each press of Tab:")
+    for _ in range(times):
+        subprocess.run(["xdotool", "key", "Tab"])
+        time.sleep(1)
+        stop = focused(application)
+        stops.append(stop)
+        say(f"  {stop[0]}: {stop[1] or '(NO NAME)'}" if stop else "  (nothing)")
+    return stops
+
+
+def start(title, inspect):
+    """Starts the app, hands it to inspect, keeps what it wrote, and ends it."""
+    say(f"\n== {title}")
+    with open(REPORT / f"{title}.console.log", "w") as console:
+        app = subprocess.Popen(
+            [PACKAGE / "bin" / "goose-desktop"],
+            stdin=subprocess.DEVNULL,
+            stdout=console,
+            stderr=subprocess.STDOUT,
+        )
         try:
-            app.wait(20)
-            say(f"The app ended with code {app.returncode} when asked to.")
-        except subprocess.TimeoutExpired:
-            app.kill()
-            say("The app did not end within 20 seconds and was killed.")
-        console.close()
-        logs = pathlib.Path.home() / ".config" / "Goose" / "logs"
-        if logs.is_dir():
-            shutil.copytree(logs, REPORT / "logs", dirs_exist_ok=True)
+            window = wait_for(
+                lambda: output("xdotool", "search", "--onlyvisible", "--class", "goose"), 120
+            )
+            check(bool(window), "a Goose window opened")
+            # The launchers replace themselves with the app, so it has the
+            # process number the first of them was given.
+            application = wait_for(
+                lambda: next(
+                    (found for found, _, process in applications() if process == app.pid), None
+                ),
+                60,
+            )
+            check(application is not None, "AT-SPI lists the app")
+            if window and application is not None:
+                inspect(app, application, window.split()[0])
+                with open(REPORT / f"{title}.accessible-tree.txt", "w") as tree:
+                    for _, role, name in nodes(application):
+                        tree.write(f"{role}: {name}\n")
+        finally:
+            subprocess.run(["scrot", "--overwrite", REPORT / f"{title}.png"])
+            app.terminate()
+            try:
+                app.wait(20)
+                say(f"The app ended with code {app.returncode} when asked to.")
+            except subprocess.TimeoutExpired:
+                app.kill()
+                check(False, "the app ends within 20 seconds when asked to")
 
 
-def inspect(app):
-    window = wait_for(lambda: output("xdotool", "search", "--onlyvisible", "--class", "goose"), 120)
-    check(bool(window), "a Goose window opened")
-    if window:
-        say(output("xprop", "-id", window.split()[0], "WM_CLASS", "_NET_WM_NAME"))
-    check(app.poll() is None, "the app is still running")
+def first_start(app, application, window):
+    say(output("xprop", "-id", window, "WM_CLASS", "_NET_WM_NAME"))
+    say(f"Name on the accessibility bus: {application.get_name()}")
+
+    arguments = pathlib.Path(f"/proc/{app.pid}/cmdline").read_text().split("\0")[1:]
+    archive = next((argument for argument in arguments if not argument.startswith("-")), "")
+    check(
+        archive.endswith("/goose-desktop/resources/app.asar"),
+        "Linda will know the app as goose-desktop, from the path of its app.asar",
+    )
 
     backend = wait_for(lambda: output("pgrep", "-af", "goose.* serve"), 30)
     say(f"Backend process: {backend}")
     check("/nix/store/" in backend, "the backend runs from the Nix store")
 
-    # The launchers replace themselves with the app, so it has the process number
-    # the first of them was given.
-    application = wait_for(
-        lambda: next((found for found, _, process in applications() if process == app.pid), None),
-        60,
+    check(
+        wait_for(lambda: ("heading", "Welcome to goose") in page(application), 90),
+        "the text of the welcome page can be read",
     )
-    say(f"The app is process {app.pid}. Applications on the accessibility bus:")
-    for _, name, process in applications():
-        say(f"  {name or '(NO NAME)'}, process {process}")
-    check(application is not None, "AT-SPI lists the app")
-    if application is None:
-        return
-    say(f"Toolkit: {application.get_toolkit_name()}")
+    if not any(press_tab(application, window, 4)):
+        say(
+            "::warning title=Not reachable from the keyboard::The choices on goose's welcome "
+            "page are not buttons and Tab does not reach them. This is in the app itself: "
+            "ui/desktop/src/components/onboarding/ProviderSelector.tsx."
+        )
 
-    wait_for(lambda: sum(1 for _, name in controls(application) if name) >= 3, 90)
-    with open(REPORT / "accessible-tree.txt", "w") as tree:
-        for _, role, name in nodes(application):
-            tree.write(f"{role}: {name}\n")
+
+def chat(app, application, window):
+    wait_for(lambda: sum(1 for _, name in controls(application) if name) >= 5, 90)
     found = controls(application)
     named = [control for control in found if control[1]]
     say(f"Controls: {len(found)}, with a name: {len(named)}")
     for role, name in found:
         say(f"  {role}: {name or '(NO NAME)'}")
-    check(len(named) >= 3, "the page has at least three named controls")
-
-    if window:
-        subprocess.run(["xdotool", "windowactivate", "--sync", window.split()[0]], timeout=20)
-    stops = []
-    for _ in range(8):
-        subprocess.run(["xdotool", "key", "Tab"])
-        time.sleep(1)
-        stops.append(focused(application))
-    say("Focus after each press of Tab:")
-    for stop in stops:
-        say(f"  {stop[0]}: {stop[1] or '(NO NAME)'}" if stop else "  (no control has the focus)")
+    check(len(named) >= 5, "the chat window has at least five named controls")
+    stops = press_tab(application, window, 10)
     check(
-        len({stop for stop in stops if stop and stop[1]}) >= 2,
+        len({stop for stop in stops if stop and stop[1]}) >= 3,
         "Tab moves the focus between named controls",
     )
 
-    log = pathlib.Path.home() / ".config" / "Goose" / "logs" / "main.log"
+
+def main():
+    # Without this, libatspi goes on giving the first answer it got.
+    Atspi.get_desktop(0).set_cache_mask(Atspi.Cache.NONE)
+    subprocess.Popen(["openbox"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    home = pathlib.Path.home()
+
+    start("first-start", first_start)
+
+    # With a provider chosen the app opens its chat window. Nothing is sent to
+    # it: there is no such server here.
+    settings = home / ".config" / "goose" / "config.yaml"
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text(
+        "GOOSE_PROVIDER: ollama\nGOOSE_MODEL: check\nGOOSE_TELEMETRY_ENABLED: false\n"
+    )
+    start("chat", chat)
+
+    logs = home / ".config" / "Goose" / "logs"
+    log = logs / "main.log"
     text = log.read_text(errors="replace") if log.is_file() else ""
     check(bool(text), "the app wrote its log")
     check("Setting up auto-updater" not in text, "the app does not start its own updater")
+    if logs.is_dir():
+        shutil.copytree(logs, REPORT / "logs", dirs_exist_ok=True)
 
 
 main()

@@ -51,6 +51,11 @@ const OWN_PROVIDER = 'own-provider' as const;
 
 type SelectedPath = typeof LOCAL_MODEL | typeof OWN_PROVIDER | null;
 
+// A button centers its content, so the flex classes keep it at the top left. The focus ring is
+// the one of ui/button.tsx.
+const choiceClasses =
+  'flex flex-col items-start w-full text-left p-4 border rounded-xl transition-all duration-200 cursor-pointer group outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[1px]';
+
 interface ProviderOption {
   value: string;
   label: string;
@@ -143,40 +148,44 @@ export default function ProviderSelector({
     <div>
       <div className={`grid ${localInference ? 'grid-cols-2' : 'grid-cols-1'} gap-3 mb-6`}>
         {localInference && (
-          <div
+          <button
+            type="button"
             onClick={handleLocalModelClick}
-            className={`p-4 border rounded-xl transition-all duration-200 cursor-pointer group ${
+            aria-expanded={selectedPath === LOCAL_MODEL}
+            className={`${choiceClasses} ${
               selectedPath === LOCAL_MODEL
                 ? 'border-blue-400 bg-background-muted'
                 : 'border-border-default bg-background-muted hover:border-blue-400'
             }`}
           >
-            <HardDrive size={20} className="text-text-muted mb-2" />
+            <HardDrive size={20} aria-hidden="true" className="text-text-muted mb-2" />
             <span className="font-medium text-text-default text-base block">
               {intl.formatMessage(i18n.useLocalModel)}
             </span>
-            <p className="text-text-muted text-sm mt-1">
+            <span className="text-text-muted text-sm mt-1 block">
               {intl.formatMessage(i18n.localModelDescription)}
-            </p>
-          </div>
+            </span>
+          </button>
         )}
 
-        <div
+        <button
+          type="button"
           onClick={handleOwnProviderClick}
-          className={`p-4 border rounded-xl transition-all duration-200 cursor-pointer group ${
+          aria-expanded={selectedPath === OWN_PROVIDER}
+          className={`${choiceClasses} ${
             selectedPath === OWN_PROVIDER
               ? 'border-blue-400 bg-background-muted'
               : 'border-border-default bg-background-muted hover:border-blue-400'
           }`}
         >
-          <Key size={20} className="text-text-muted mb-2" />
+          <Key size={20} aria-hidden="true" className="text-text-muted mb-2" />
           <span className="font-medium text-text-default text-base block">
             {intl.formatMessage(i18n.connectProvider)}
           </span>
-          <p className="text-text-muted text-sm mt-1">
+          <span className="text-text-muted text-sm mt-1 block">
             {intl.formatMessage(i18n.connectProviderDescription)}
-          </p>
-        </div>
+          </span>
+        </button>
       </div>
 
       {localInference && selectedPath === LOCAL_MODEL && (

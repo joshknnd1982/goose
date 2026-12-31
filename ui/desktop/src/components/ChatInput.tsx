@@ -149,6 +149,10 @@ const i18n = defineMessages({
     id: 'chatInput.failedToReadImage',
     defaultMessage: 'Failed to read image file',
   },
+  attachFile: {
+    id: 'chatInput.attachFile',
+    defaultMessage: 'Attach file',
+  },
   attachmentImageLimit: {
     id: 'chatInput.attachmentImageLimit',
     defaultMessage: 'Maximum {limit} images per message',
@@ -1742,12 +1746,13 @@ export default function ChatInput({
                   variant="ghost"
                   size="sm"
                   shape="round"
+                  aria-label={intl.formatMessage(i18n.attachFile)}
                   className="text-text-primary/70 hover:text-text-primary cursor-pointer transition-colors"
                 >
                   <Attach className="w-4 h-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Attach file</TooltipContent>
+              <TooltipContent>{intl.formatMessage(i18n.attachFile)}</TooltipContent>
             </Tooltip>
           </>
         )}

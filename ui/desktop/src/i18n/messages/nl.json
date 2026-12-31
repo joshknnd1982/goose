@@ -188,6 +188,9 @@
   "chat.notification.taskComplete.title": {
     "defaultMessage": "Goose is klaar met de taak."
   },
+  "chatInput.attachFile": {
+    "defaultMessage": "Bestand bijvoegen"
+  },
   "chatInput.attachmentImageLimit": {
     "defaultMessage": "Maximaal {limit} afbeeldingen per bericht"
   },

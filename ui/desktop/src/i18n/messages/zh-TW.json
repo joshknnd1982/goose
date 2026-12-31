@@ -167,6 +167,9 @@
   "chat.notification.taskComplete.title": {
     "defaultMessage": "Goose 已完成工作。"
   },
+  "chatInput.attachFile": {
+    "defaultMessage": "附加檔案"
+  },
   "chatInput.attachmentImageLimit": {
     "defaultMessage": "每則訊息最多可附加 {limit} 張圖片"
   },

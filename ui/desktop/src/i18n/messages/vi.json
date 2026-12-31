@@ -167,6 +167,9 @@
   "chat.notification.taskComplete.title": {
     "defaultMessage": "Goose đã hoàn thành tác vụ."
   },
+  "chatInput.attachFile": {
+    "defaultMessage": "Đính kèm tệp"
+  },
   "chatInput.attachmentImageLimit": {
     "defaultMessage": "Tối đa {limit} hình ảnh mỗi tin nhắn"
   },

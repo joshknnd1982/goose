@@ -167,6 +167,9 @@
   "chat.notification.taskComplete.title": {
     "defaultMessage": "Goose ने कार्य पूरा किया।"
   },
+  "chatInput.attachFile": {
+    "defaultMessage": "फ़ाइल संलग्न करें"
+  },
   "chatInput.attachmentImageLimit": {
     "defaultMessage": "हर संदेश में अधिकतम {limit} छवियाँ"
   },

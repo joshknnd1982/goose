@@ -167,6 +167,9 @@
   "chat.notification.taskComplete.title": {
     "defaultMessage": "Goose görevi tamamladı."
   },
+  "chatInput.attachFile": {
+    "defaultMessage": "Dosya ekle"
+  },
   "chatInput.attachmentImageLimit": {
     "defaultMessage": "Mesaj başına en fazla {limit} görsel"
   },

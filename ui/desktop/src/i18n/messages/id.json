@@ -167,6 +167,9 @@
   "chat.notification.taskComplete.title": {
     "defaultMessage": "Goose telah menyelesaikan tugas."
   },
+  "chatInput.attachFile": {
+    "defaultMessage": "Lampirkan berkas"
+  },
   "chatInput.attachmentImageLimit": {
     "defaultMessage": "Maksimal {limit} gambar per pesan"
   },

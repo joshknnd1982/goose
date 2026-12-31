@@ -15,6 +15,10 @@ env:
   # The nixpkgs commit in github.com/sona-linux/Sona, flake.lock.
   NIXPKGS_REV: d4f25a3e562008648d45bcf2d70bcc7422cad84e
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # The two slow parts, side by side. Each hands its result to the package job
   # as a Nix binary cache, which is also kept for the next run.
@@ -29,6 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Free disk space
+        if: matrix.part == 'cli'
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /

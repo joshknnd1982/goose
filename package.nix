@@ -45,11 +45,13 @@
   xdotool,
   xwininfo,
 
-  src ? ./.,
+  # Not called `src`: nixpkgs has a package of that name, which callPackage
+  # would pass here.
+  gooseSource ? ./.,
 }:
 
 let
-  inherit ((lib.importTOML (src + "/Cargo.toml")).workspace.package) version;
+  inherit ((lib.importTOML (gooseSource + "/Cargo.toml")).workspace.package) version;
 
   nodejs = nodejs_24;
   pnpm = pnpm_10.override { nodejs-slim = nodejs; };
@@ -60,11 +62,12 @@ let
   sourceOf =
     name: paths:
     lib.cleanSourceWith {
-      inherit name src;
+      inherit name;
+      src = gooseSource;
       filter =
         path: _type:
         let
-          relative = lib.removePrefix "${toString src}/" (toString path);
+          relative = lib.removePrefix "${toString gooseSource}/" (toString path);
         in
         baseNameOf path != "node_modules"
         && lib.any (
@@ -93,7 +96,7 @@ let
     ];
 
     cargoLock = {
-      lockFile = src + "/Cargo.lock";
+      lockFile = gooseSource + "/Cargo.lock";
       outputHashes."cudaforge-0.1.6" = "sha256-w0e/mfx08BkphDEFEWxuyxyZu/gHiG0m6RHx+3BLzDY=";
     };
 

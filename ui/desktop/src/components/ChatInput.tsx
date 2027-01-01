@@ -1728,6 +1728,7 @@ export default function ChatInput({
                     variant="ghost"
                     size="sm"
                     shape="round"
+                    aria-label="Generate diagnostics bundle"
                     className="text-text-primary/70 hover:text-text-primary cursor-pointer transition-colors"
                   >
                     <Bug className="w-4 h-4" />

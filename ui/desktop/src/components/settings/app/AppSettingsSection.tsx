@@ -20,6 +20,7 @@ import BlockLogoBlack from './icons/block-lockup_black.png';
 import BlockLogoWhite from './icons/block-lockup_white.png';
 import TelemetrySettings from './TelemetrySettings';
 import { trackSettingToggled } from '../../../utils/analytics';
+import { toastError } from '../../../toasts';
 import type { LanguageSetting } from '../../../utils/settings';
 
 const i18n = defineMessages({
@@ -35,6 +36,11 @@ const i18n = defineMessages({
   },
   configGuide: { id: 'settings.notifications.configGuide', defaultMessage: 'Configuration guide' },
   openSettings: { id: 'settings.notifications.openSettings', defaultMessage: 'Open Settings' },
+  openSettingsYourself: {
+    id: 'settings.notifications.openSettingsYourself',
+    defaultMessage:
+      'goose does not know where the notification settings of this desktop are. Please open them yourself.',
+  },
   taskNotifications: {
     id: 'settings.notifications.task.title',
     defaultMessage: 'Task completion notifications',
@@ -365,7 +371,13 @@ export default function AppSettingsSection({ scrollToSection }: AppSettingsSecti
                 size="sm"
                 onClick={async () => {
                   try {
-                    await window.electron.openNotificationsSettings();
+                    const opened = await window.electron.openNotificationsSettings();
+                    if (!opened) {
+                      toastError({
+                        title: intl.formatMessage(i18n.openSettings),
+                        msg: intl.formatMessage(i18n.openSettingsYourself),
+                      });
+                    }
                   } catch (error) {
                     console.error('Failed to open notification settings:', error);
                   }

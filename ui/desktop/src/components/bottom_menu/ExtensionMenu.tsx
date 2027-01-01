@@ -74,6 +74,7 @@ export function ExtensionMenu({
         <button
           className={`flex items-center [&_svg]:size-4 text-text-primary/70 hover:text-text-primary hover:scale-100 hover:bg-transparent text-xs cursor-pointer ${hidden ? 'invisible' : ''}`}
           title={title}
+          aria-label={`${title}: ${activeCount}`}
         >
           <Puzzle className="mr-1 h-4 w-4" />
           <span>{activeCount}</span>

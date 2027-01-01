@@ -4,6 +4,7 @@ import { defineMessages, useIntl } from '../i18n';
 import { useLocation, useNavigate } from 'react-router';
 import { SearchView } from './conversation/SearchView';
 import LoadingGoose from './LoadingGoose';
+import { ChatStatus } from './SpokenStatus';
 import MessageList from './MessageList';
 import { MainPanelLayout } from './Layout/MainPanelLayout';
 import ChatInput from './ChatInput';
@@ -533,6 +534,8 @@ export default function BaseChat({
             </div>
           )}
         </div>
+
+        {isActiveSession && <ChatStatus chatState={chatState} messages={messages} />}
 
         {acpRecovering && (
           <div role="status" className="mx-4 mb-2 text-sm text-text-secondary">

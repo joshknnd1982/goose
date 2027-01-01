@@ -7,6 +7,7 @@ import { defineMessages, useIntl } from '../../i18n';
 import { Button } from '../ui/button';
 import ChatSessionsContainer from '../ChatSessionsContainer';
 import { useChatContext } from '../../contexts/ChatContext';
+import { PageStatus } from '../SpokenStatus';
 import { NavigationProvider, useNavigationContext } from './NavigationContext';
 import { Navigation } from './NavigationPanel';
 import { Z_INDEX } from './constants';
@@ -192,6 +193,7 @@ interface AppLayoutProps {
 export const AppLayout: React.FC<AppLayoutProps> = ({ activeSessions, liveVoice }) => {
   return (
     <NavigationProvider>
+      <PageStatus />
       <AppLayoutContent activeSessions={activeSessions} liveVoice={liveVoice} />
     </NavigationProvider>
   );

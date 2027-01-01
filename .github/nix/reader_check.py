@@ -546,6 +546,8 @@ def chat_window():
             state = "" if item["enabled"] else " (disabled)"
             say(f"    {item['role']}: {item['name'] or '(NO NAME)'}{state}")
         check(any(c["name"] == "Attach file" for c in controls), "the attach button has its name")
+        unnamed = [c["role"] for c in controls if not re.search("[a-z]", c["name"], re.I)]
+        check(not unnamed, f"every control has a name, and not only a number; not: {unnamed}")
 
         say("  -- Tab through the window")
         said = {}
@@ -587,8 +589,7 @@ def chat_window():
         goose.press("End")
         answer = goose.press("Return", least=12, most=40)
         check(goose.shows("forty two"), "the answer is on the page")
-        by_itself = "said by itself" if "forty two" in answer else "NOT said by itself"
-        say(f"RESULT: the answer is {by_itself}")
+        check("forty two" in answer, "the answer is said by itself")
         goose.focus()
         goose.press("Insert+a" if READER == "orca" else "Insert+space")
         found = goose.until("Up", "forty two", 20)
@@ -618,7 +619,7 @@ def open_page(goose, name):
     new = [i["name"] for i in goose.page() if i["name"] and i["name"] not in before]
     say(f"       new on the page: {new[:6]}")
     told = any(text.strip() in heard for text in new if len(text.strip()) > 3)
-    say(f"RESULT: the page {name} is {'said' if told else 'NOT said'} by itself")
+    check(told, f"the page {name} is said by itself")
     goose.focus()
 
 

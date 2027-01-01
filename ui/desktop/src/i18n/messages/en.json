@@ -4229,6 +4229,9 @@
   "settings.notifications.openSettings": {
     "defaultMessage": "Open Settings"
   },
+  "settings.notifications.openSettingsYourself": {
+    "defaultMessage": "goose does not know where the notification settings of this desktop are. Please open them yourself."
+  },
   "settings.notifications.task.description": {
     "defaultMessage": "Notify when Goose finishes a task while the window is in the background"
   },

@@ -326,6 +326,7 @@ export default function LocalModelPicker({ onConfigured }: LocalModelPickerProps
                     type="radio"
                     checked={selectedModelId === recommended.id}
                     onChange={() => setSelectedModelId(recommended.id)}
+                    aria-label={`${recommended.id}, ${formatSize(recommended.sizeBytes)}, ${intl.formatMessage(i18n.bestForMachine)}`}
                     className="cursor-pointer flex-shrink-0 mt-1"
                   />
                   <div className="flex-1 min-w-0">
@@ -388,6 +389,7 @@ export default function LocalModelPicker({ onConfigured }: LocalModelPickerProps
                             type="radio"
                             checked={selectedModelId === model.id}
                             onChange={() => setSelectedModelId(model.id)}
+                            aria-label={`${model.id}, ${formatSize(model.sizeBytes)}`}
                             className="cursor-pointer flex-shrink-0 mt-0.5"
                           />
                           <div className="flex-1 min-w-0">
